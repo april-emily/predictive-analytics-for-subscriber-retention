@@ -1,0 +1,326 @@
+---
+title: "Predictive Analytics for Subscriber Retention"
+subtitle: "Predictive Churn Modelling for a Digital Streaming Platform"
+author: "April Sappho"
+date: "June 14, 2026"
+format: 
+  html:
+    toc: true
+    toc-depth: 3
+    theme: journal
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+## 1. Introduction
+
+Senior leadership at our digital streaming platform has flagged customer retention and the long-term protection of subscriber lifetime value (LTV) as critical strategic priorities. Corporate strategy has so far relied on historical descriptive analytics to report historic churn rates after they have already occurred. While descriptive reporting establishes baseline key performance indicators (KPIs), it lacks the predictive precision and diagnostic depth required to preempt subscriber cancellations or allocate retention capital efficiently.
+
+This analysis marks a formal transition from descriptive overview to fully realised predictive and prescriptive capability. By evaluating historical activity metrics across a sample of 5,000 subscribers over a three-month operational window, this report models the explicit behavioral, transactional, and operational drivers of subscription cancellations. This statistical architecture provides executives with the empirical evidence needed to implement targeted retention interventions, optimise content acquisition strategies, and systematically safeguard baseline revenue.
+
+---
+
+# Executive Summary
+
+This report establishes a formal transition from retrospective descriptive reporting to forward-looking predictive capability to safeguard recurring revenue and protect subscriber lifetime value (LTV). Moving beyond historic tracking, this analysis implements a structured business analytics pipeline - incorporating visual data exploration, data integrity validation, and multiple regression techniques - to isolate the independent behavioral, transactional, and operational drivers of platform engagement and customer cancellation. 
+
+The analytical models yield highly significant, actionable insights for senior leadership. First, platform engagement depth acts as our primary organic shield against revenue loss. Multiple linear regression demonstrates that subscriber active days independently drive higher content consumption metrics. Logistic regression reveals that for every additional hour a customer streams per week, the independent odds of subscription cancellation decrease by 24.7% (Odds Ratio = 0.753). Second, operational service friction is identified as the most critical risk catalyst for customer churn. Controlling for all other behavioral metrics, each individual customer support contact over a three-month window increases the odds of subscription cancellation by 60.1% (Odds Ratio = 1.601). Finally, financial commitment metrics reveal a resilient customer archetype: premium, higher-fee subscribers demonstrate significantly greater loyalty and lower price sensitivity than low-fee tier users.
+
+To translate these empirical findings into prescriptive business solutions, senior management should immediately execute targeted interventions. These include establishing automated content recommendation triggers for low-engagement accounts, implementing an expedited CRM routing queue to resolve multi-ticket support friction before subscribers cancel, and focusing defensive retention capital primarily on basic tier accounts. Combined, these data-driven strategies represent our highest-leverage opportunities to mitigate subscriber churn and secure long-term revenue stability.
+
+The final model achieved 75.5% holdout accuracy against a 74% naive baseline, with an AUC of 0.754
+
+---
+
+## 2. Hypothesis Formulation
+
+We formulated three testable hypotheses regarding subscriber behaviour to establish an evidence-based testing framework. These claims evaluate the mathematical relationships between customer demographics, platform engagement intensity, customer service friction, pricing tiers, and the binary probability of customer churn (1 for cancelled within 3 months, 0 for active):
+
+* **Hypothesis 1 ($H_1$ - Platform Engagement Intensity):** *Greater content consumption depth (represented by `avg_weekly_hours_streamed`) significantly reduces the log-odds of subscription cancellation, holding all other behavioral metrics constant.* We expect that deep content integration acts as a natural loyalty barrier.
+* **Hypothesis 2 ($H_2$ - Customer Service Friction):** *An increased frequency of customer support interactions (represented by `support_contacts_3mo`) is positively associated with subscription cancellation.* This tests whether operational friction in resolving technical or billing issues acts as an active catalyst for customer churn.
+* **Hypothesis 3 ($H_3$ - Pricing Tier and Household Economics):** *A customer's underlying financial commitment (represented by `monthly_fee_usd`) is negatively associated with cancellation when controlling for platform engagement, whereas baseline customer demographics (such as `age`) have no statistically significant relationship with churn.* This tests whether premium subscribers are structurally more loyal and whether churn patterns are uniform across age brackets.
+
+---
+
+## 3. Data & Method
+
+To ensure structural integrity and replicability, the analytical pipeline follows the structured stages of the industry-standard OSEMN framework:
+
+* **Obtain:** The raw analytic tracking matrix consisting of 5,000 historical customer observations and 26 variables is imported into the RStudio environment.
+* **Scrub:** The `janitor` library's `clean_names()` function is deployed to enforce standardised, lowercase, and snake_case naming conventions across all column headers. This eliminates illegal characters, inconsistent capitalisation, or spacing anomalies that risk script errors.
+* **Explore:** Explanatory visualisations and density distributions are analysed to identify structural patterns, verify variables, and ensure data stability.
+* **Model Partitioning:** To satisfy robust cross-validation standards and prevent statistical overfitting, a pseudo-random number generator seed is locked in using `set.seed(42)`. The dataset is then systematically partitioned into a **70% Training Set** (3,500 rows) to fit the predictive model, and a **30% Testing Set** (1,500 rows) reserved to evaluate real-world classification accuracy on unseen observations.
+
+### Data Integrity: Checking for Missing Values
+
+Before any analysis or modeling, we verify that the dataset contains no missing values. Missing data can distort summaries and regressions in ways that are difficult to detect after the fact.
+
+```{r}
+#| label: environment-setup
+#| echo: true
+
+# 1. ENVIRONMENT ESTABLISHMENT
+library(tidyverse)
+library(janitor)
+library(broom)
+library(knitr)
+
+# 2. DATA ACQUISITION & CLEANING
+raw_data <- read.csv("task2_dataset-1-customers.csv")
+churn_data <- raw_data %>% clean_names()
+
+# 3. VERIFY DATA INTEGRITY (VERTICAL FORMATTED TABLE)
+churn_data %>%
+  summarise(across(everything(), ~ sum(is.na(.)))) %>%
+  pivot_longer(cols = everything(), names_to = "Variable_Name", values_to = "Missing_Value_Count") %>%
+  kable(
+    caption   = "Data Integrity Diagnostic: Missing Value Summary Across Tracking Metrics",
+    col.names = c("Data Field / Variable", "Missing Observations Count")
+  )
+
+# 4. DATA PARTITIONING (70% TRAINING / 30% TESTING SPLIT)
+set.seed(42)
+train_index <- sample(1:nrow(churn_data), 0.7 * nrow(churn_data))
+
+train_set   <- churn_data[train_index, ]
+test_set    <- churn_data[-train_index, ]
+```
+The diagnostic scan identifies missing values within two operational support fields: resolved_first_contact (1,082 missing entries) and call_hour (2,528 missing entries). Because these tracking metrics are entirely omitted from our linear and logistic regression specifications, these localised data gaps do not distort or impact our predictive modeling.
+
+---
+
+## 4. Analysis & Visualisation
+
+We examine our data through a structured analytics workflow, moving from visual exploration to formal statistical modeling. This allows us to separate simple visual associations from independent predictors.
+
+### Visual Exploration of Engagement and Pricing
+
+To establish an initial baseline of customer behavior on our platform, we visually examine the distributions and relationships between subscription fees, content consumption, and customer churn.
+
+#### Visualisation 1: Churn Probability Sigmoid Curve against Platform Engagement
+
+```{r}
+#| label: plot-engagement-sigmoid
+#| echo: true
+#| fig.width: 7
+#| fig.height: 5
+
+   ggplot(train_set, aes(x = active_days_3mo, y = cancelled_within_3mo)) +
+     geom_point(alpha = 0.25, size = 2,
+                position = position_jitter(height = 0.08),
+                aes(color = as.factor(cancelled_within_3mo))) +
+     geom_smooth(method = "glm",
+                 method.args = list(family = "binomial"),
+                 se = FALSE, color = "#2c7fb8", linewidth = 1.2) +
+     scale_color_manual(values = c("#41b6c4", "#de2d26"),
+                        labels = c("Active Customer (0)", "Cancelled (1)")) +
+     labs(
+       title = "Subscription Churn Probability vs. Platform Engagement",
+       subtitle = "Fitted logistic trend line across active days, with observed churn outcomes",
+       x = "Platform Activity (Active Days over 3 Months)",
+       y = "Subscription Cancelled (0 = Active, 1 = Cancelled)",
+       color = "Actual Customer Status"
+     ) +
+     theme_minimal(base_size = 11) +
+     theme(
+       plot.title = element_text(face = "bold", size = 11, margin = margin(b = 5)),
+       plot.subtitle = element_text(size = 9, color = "gray30", margin = margin(b = 15)),
+       legend.position = "bottom",
+       panel.grid.minor = element_blank()
+     )
+```
+
+#### Visualisation 2: Weekly Content Streaming Consumption by Churn Status
+
+```{r}
+#| label: plot-hours-boxplot
+#| echo: true
+#| fig.width: 7
+#| fig.height: 5
+
+ggplot(train_set, aes(x = as.factor(cancelled_within_3mo), y = avg_weekly_hours_streamed, fill = as.factor(cancelled_within_3mo))) +
+  geom_boxplot(alpha = 0.7, width = 0.5, outlier.color = "gray40") +
+  scale_fill_manual(values = c("#41b6c4", "#de2d26"), labels = c("Active", "Cancelled")) +
+  scale_x_discrete(labels = c("Active Customer", "Cancelled Customer")) +
+  labs(
+    title = "Weekly Content Streaming Consumption by Churn Outcome",
+    subtitle = "Comparison of Average Weekly Hours Streamed Across Customer States",
+    x = "Observed Customer Churn Status",
+    y = "Average Weekly Hours Streamed",
+    fill = "Churn Status"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 11, margin = margin(b = 5)),
+    plot.subtitle = element_text(size = 9, color = "gray30", margin = margin(b = 15)),
+    legend.position = "none",
+    panel.grid.minor = element_blank()
+  )
+```
+
+#### Visualisation 3: Overlapping Density Curve of Monthly Subscription Fee
+
+```{r}
+#| label: plot-fee-density
+#| echo: true
+#| fig.width: 7
+#| fig.height: 5
+
+ggplot(train_set, aes(x = monthly_fee_usd, fill = as.factor(cancelled_within_3mo))) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = c("#41b6c4", "#de2d26"), labels = c("Active", "Cancelled")) +
+  labs(
+    title = "Monthly Fee Distribution Density across Subscriber States",
+    subtitle = "Visualising Pricing Impact: Overlapping Density of Customer Monthly Subscription Fee",
+    x = "Monthly Subscription Fee (USD)",
+    y = "Estimated Population Density",
+    fill = "Observed Status"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 11, margin = margin(b = 5)),
+    plot.subtitle = element_text(size = 9, color = "gray30", margin = margin(b = 15)),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+```
+
+### What Drives Content Consumption? Linear Regression
+
+To understand what characteristics drive deeper user engagement on the platform, we execute a multiple linear regression model. This evaluates which factors independently predict a customer's average weekly streaming hours.
+
+```{r}
+#| label: linear-regression-engagement
+#| echo: true
+
+# Fit linear model predicting consumption volume
+model_lm <- lm(
+  avg_weekly_hours_streamed ~ age + monthly_fee_usd + active_days_3mo + support_contacts_3mo,
+  data = train_set
+)
+
+# Render formatted summary table using broom and knitr
+tidy(model_lm, conf.int = TRUE) %>%
+  mutate(across(where(is.numeric), ~ round(., 3))) %>%
+  kable(
+    caption   = "Linear Regression: Predictors of Weekly Content Streaming Volume",
+    col.names = c("Term", "Estimate", "Std. Error", "t-statistic", "p-value", "CI Lower", "CI Upper")
+  )
+```
+
+### What Drives Subscription Cancellation? Logistic Regression
+
+While streaming hours show how deeply a customer consumes content, cancellation data shows whether they remain with the platform at all. We deploy a multiple logistic regression model to quantify which independent variables predict the probability of customer churn.
+
+```{r}
+#| label: logistic-regression-churn
+#| echo: true
+
+# Fit logistic regression model predicting a binary outcome
+model_logit <- glm(
+  cancelled_within_3mo ~ age + monthly_fee_usd + active_days_3mo + 
+                         avg_weekly_hours_streamed + support_contacts_3mo,
+  data   = train_set,
+  family = binomial(link = "logit")
+)
+
+# Render formatted odds ratios table using broom and knitr
+tidy(model_logit, exponentiate = TRUE, conf.int = TRUE) %>%
+  mutate(across(where(is.numeric), ~ round(., 3))) %>%
+  kable(
+    caption   = "Logistic Regression: Predictors of Subscription Cancellation (Odds Ratios)",
+    col.names = c("Term", "Odds Ratio", "Std. Error", "z-statistic", "p-value", "CI Lower", "CI Upper")
+  )
+```
+
+Having fitted both models on the training set, we now evaluate the
+logistic model's real-world classification performance on the 1,500
+unseen holdout observations reserved during partitioning.
+
+```{r}
+#| label: model-evaluation-testset
+#| echo: true
+
+library(pROC)
+
+# Generate predicted churn probabilities for unseen test observations
+test_probs <- predict(model_logit, newdata = test_set, type = "response")
+test_pred  <- ifelse(test_probs > 0.5, 1, 0)
+
+# Classification accuracy on holdout data
+accuracy <- mean(test_pred == test_set$cancelled_within_3mo)
+
+# Area Under the ROC Curve (discrimination ability)
+roc_obj <- roc(test_set$cancelled_within_3mo, test_probs)
+
+round(accuracy, 3)     # accuracy
+round(auc(roc_obj), 3) # AUC
+round(mean(test_set$cancelled_within_3mo), 3)  # naive baseline accuracy
+```
+
+---
+
+## 5. Statistical Interpretation & Hypothesis Testing
+
+The regression summaries move us beyond basic descriptive patterns by revealing how each variable independently predicts customer behaviour when controlling for all other factors simultaneously.
+
+### Model Validation: Performance on Unseen Holdout Data
+
+The model achieved 75.5% classification accuracy on unseen holdout data against a naive baseline of 74%, reflecting the class imbalance of the outcome (26% of subscribers churned). The model's discrimination ability is captured more meaningfully by its AUC of 0.754: given one churned and one retained subscriber, the model assigns higher churn risk to the correct customer 75.4% of the time. This indicates reliable risk ranking rather than mere base-rate prediction — the property a targeted retention program actually depends on, since interventions are allocated selectively rather than universally.
+
+### 1. Platform Engagement Velocity (Hypothesis 1)
+
+* **active days estimate 0.196, p < 0.001 — each additional active day predicts ~0.2 more weekly streaming hours**
+* **Average Weekly Hours Streamed:** This consumption metric acts as an incredibly significant driver across our analysis. In our linear model, it serves as an excellent benchmark for core platform interaction, while in our logistic regression model, it displays a powerful negative relationship with subscription cancellation.
+  * *Strategic Implication:* For every additional hour a customer streams per week, the odds of subscription cancellation decrease by 24.7% (Odds Ratio = 0.753), holding all other variables constant. Deep content integration acts as an organic loyalty barrier, confirming that driving up consumption depth directly shields recurring revenue. **Hypothesis 1 ($H_1$) is fully supported.**
+* **Active Days** (from the linear model): average weekly streaming hours are strongly predicted by active login days (estimate = 0.196, p < 0.001) — each additional active day corresponds to roughly 0.2 more weekly streaming hours. Login frequency thus predicts consumption volume; however, as the logistic results below show, consumption depth — not login frequency — is what protects the subscription itself.
+  * *Strategic Implication:* Simply opening or logging into the streaming app frequently without actually consuming content does not protect a subscriber from churning. It is the *depth* of content consumption (hours streamed), rather than the mere *frequency* of app opens, that drives long-term customer retention.
+
+### 2. Customer Friction & Support Demand (Hypothesis 2)
+
+* **Support Contacts over 3 Months:** Customer service contact is the most dominant operational predictor of subscription cancellation within our model.
+  * *Strategic Implication:* For every single customer support contact made during a three-month window, the odds of subscription cancellation increase by a staggering 60.1% (Odds Ratio = 1.601), holding all else constant. This strong positive relationship indicates severe operational friction during the service or billing process, suggesting that unresolved technical or customer experience pain points act as an active catalyst for customer churn. **Hypothesis 2 ($H_2$) is fully supported.**
+
+### 3. Pricing & Demographic Profiles (Hypothesis 3)
+
+* **Monthly Fee (USD):** This financial commitment metric displays a highly significant negative relationship with customer churn.
+  * *Strategic Implication:* For every $1.00 increase in the monthly subscription fee, the odds of cancellation decrease by 3.7% (Odds Ratio = 0.963). This indicates that premium-tier subscribers—who pay higher monthly fees for multi-screen or high-definition plans—are structurally more loyal and less price-sensitive than entry-level users on basic, low-cost tiers.
+* **Age:** Baseline customer demographics, such as age, display no statistically significant relationship with subscription cancellation (p = 0.293). Churn patterns are uniform across age brackets, suggesting that platform utility, content depth, and service quality drive retention, not demographic profiles. **Hypothesis 3 ($H_3$) is fully supported.**
+
+---
+
+## 6. Conclusion
+
+By transitioning from basic descriptive reporting to formal multiple regression analysis, this report provides senior management with empirical evidence regarding subscriber behaviour. We have identified that customer loyalty is not driven by demographic profiles or simple login counts, but by the depth of platform integration and service delivery. 
+
+Our findings indicate that:
+
+* **Consumption Depth is King:** Every additional weekly streaming hour acts as a critical mathematical shield against revenue loss (Odds Ratio = 0.753).
+* **Support Friction is Lethal:** A single support ticket represents a massive cancellation risk factor, increasing the odds of churn by 60.1%. This highlights a critical operational vulnerability in our current support pipeline.
+* **High-Value Resiliency:** Premium subscribers on higher monthly billing tiers are structurally more stable than entry-level users. This allows us to focus our defensive capital where it is needed most.
+
+Both models distinguish between simple association and causation, flagging where findings suggest strong operational hypotheses worth testing rather than structural certainties.
+
+---
+
+## 7. Recommendations
+
+To translate these empirical findings into structured, prescriptive business solutions, we recommend implementing three core interventions:
+
+### 1. Implement the Hours Streamed Content Trigger
+Because every additional hour of weekly streaming significantly reduces the independent odds of cancellation, content consumption depth is our primary retention lever.
+
+* **Prescriptive Action:** Establish an automated tracking script in the data warehouse that monitors a customer's rolling 14-day average streaming consumption. If a user's weekly streaming volume drops below a critical threshold, trigger highly personalised email recommendations highlighting newly released titles in their preferred genre to rebuild engagement velocity.
+
+### 2. Launch the Support Friction Priority CRM Queue
+Since each customer support contact increases the odds of cancellation by a staggering 60.1%, resolving customer pain points efficiently on the first contact is critical.
+
+* **Prescriptive Action:** Implement an automated escalation system in the customer support CRM. Any subscriber who submits a second support contact ticket within a 30-day window must be automatically routed to a premium "high-risk retention team" empowered to issue immediate billing credits, complimentary premium upgrades, or account extensions.
+
+### 3. Focus Defensive Retention Capital on Entry-Level Tiers
+The regression analysis suggests that lower-fee subscribers are significantly more vulnerable to cancellation than premium-tier members.
+
+* **Prescriptive Action:** Allocate defensive marketing resources toward basic, lower-fee tiers. Introduce interactive onboarding walk-throughs and trial feature unlocks (such as a temporary upgrade to multi-screen streaming) to basic-tier members, driving up their perceived value-for-money and transitioning them into stable, long-term subscribers.
