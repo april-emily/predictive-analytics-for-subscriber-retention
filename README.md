@@ -10,12 +10,12 @@ A streaming platform's leadership team knows its churn rate after the fact — b
 The full analysis follows the OSEMN pipeline (Obtain → Scrub → Explore → Model → iNterpret), with a strict train/test discipline: all exploration and model fitting happen on a 70% training partition; the 30% holdout is touched exactly once, to score the final model.
 
 ## Key results
-### 1 
-#### Finding 
+#### 1 
+##### Finding 
 Consumption depth protects retention	
-#### Effect
+##### Effect
 Each additional weekly streaming hour cuts the odds of cancellation by 24.7% (OR = 0.753)	
-### Evidence
+##### Evidence
 Logistic regression, p < 0.001
 
 #### 2
@@ -50,7 +50,7 @@ Age shows no significant relationship with cancellation (p = 0.293)
 ##### Evidence
 Logistic regression
 
-		
+
 Model performance on the 1,500-row holdout: 75.5% accuracy against a 74% naive baseline, with AUC 0.754 — meaning the model correctly ranks the at-risk subscriber three times out of four. The headline number deliberately reported alongside its class-imbalance context (26% base churn rate), since raw accuracy flatters models on imbalanced outcomes and discriminating risk ranking is what a targeted retention program actually consumes.
 
 ## Method
