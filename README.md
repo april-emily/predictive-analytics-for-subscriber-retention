@@ -54,7 +54,7 @@ Logistic regression
 Model performance on the 1,500-row holdout: 75.5% accuracy against a 74% naive baseline, with AUC 0.754 — meaning the model correctly ranks the at-risk subscriber three times out of four. The headline number deliberately reported alongside its class-imbalance context (26% base churn rate), since raw accuracy flatters models on imbalanced outcomes and discriminating risk ranking is what a targeted retention program actually consumes.
 
 ## Method
-### Import & clean:
+## Import & clean:
 janitor::clean_names() standardisation, missing-data diagnostic across all 26 tracking variables (gaps confined to support-call metadata unused by the models)
 ## Explore:
 Distributions and outcome-stratified visualisations on the training partition only
