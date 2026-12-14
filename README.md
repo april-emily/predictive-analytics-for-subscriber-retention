@@ -5,7 +5,7 @@ End-to-end churn analysis for a digital streaming platform — raw subscriber da
 ## Language Report
 
 ### What this project does
-A streaming platform's leadership team knows its churn rate after the fact — but can't predict who is about to leave. This project closes that gap by building an interpretable churn model over 5,000 subscriber records spanning a three-month window, then translating the model's coefficients into concrete, prioritised retention interventions.
+A streaming platform's leadership team knows its churn rate after the fact but cannot predict who is about to leave. This project closes that gap by building an interpretable churn model over 5,000 subscriber records spanning a three-month window, then translating the model's coefficients into concrete, prioritised retention interventions.
 
 The full analysis follows the OSEMN pipeline (Obtain → Scrub → Explore → Model → iNterpret), with a strict train/test discipline: all exploration and model fitting happen on a 70% training partition; the 30% holdout is touched exactly once, to score the final model.
 
