@@ -18,37 +18,38 @@ Each additional weekly streaming hour cuts the odds of cancellation by 24.7% (OR
 ### Evidence
 Logistic regression, p < 0.001
 
-### 2
-#### Finding 
+#### 2
+##### Finding 
 Support friction is the sharpest risk signal
-#### Effect
+##### Effect
 Each support contact in the window raises cancellation odds by 60.1% (OR = 1.601)
-### Evidence
+##### 3 Evidence
 Logistic regression, p < 0.001
 
-### 3
-#### Finding 
+#### 3
+##### Finding 
 Premium tiers are structurally stickier
-#### Effect
+##### Effect
 Each $1 of monthly fee lowers cancellation odds by 3.7% (OR = 0.963)
-### Evidence
+##### Evidence
 Logistic regression, p = 0.001		
 
-### 4
-#### Finding 
+#### 4
+##### Finding 
 Login frequency ≠ loyalty
-#### Effect
+##### Effect
 Active days predict how much subscribers watch, but have no independent effect on churn (p = 0.742)
-### Evidence
+##### Evidence
 Contrast of linear vs logistic models
 
-### 5
-#### Finding 
+#### 5
+##### Finding 
 Demographics don't drive churn
-#### Effect
+##### Effect
 Age shows no significant relationship with cancellation (p = 0.293)
-### Evidence
+##### Evidence
 Logistic regression
+
 		
 Model performance on the 1,500-row holdout: 75.5% accuracy against a 74% naive baseline, with AUC 0.754 — meaning the model correctly ranks the at-risk subscriber three times out of four. The headline number deliberately reported alongside its class-imbalance context (26% base churn rate), since raw accuracy flatters models on imbalanced outcomes and discriminating risk ranking is what a targeted retention program actually consumes.
 
