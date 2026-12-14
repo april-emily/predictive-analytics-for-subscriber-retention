@@ -54,17 +54,17 @@ Logistic regression
 Model performance on the 1,500-row holdout: 75.5% accuracy against a 74% naive baseline, with AUC 0.754 — meaning the model correctly ranks the at-risk subscriber three times out of four. The headline number deliberately reported alongside its class-imbalance context (26% base churn rate), since raw accuracy flatters models on imbalanced outcomes and discriminating risk ranking is what a targeted retention program actually consumes.
 
 ## Method
-## Import & clean:
+### Import & clean:
 janitor::clean_names() standardisation, missing-data diagnostic across all 26 tracking variables (gaps confined to support-call metadata unused by the models)
-## Explore:
+### Explore:
 Distributions and outcome-stratified visualisations on the training partition only
-## Model:
+### Model:
 two complementary GLMs:
 multiple linear regression predicting weekly streaming hours (what drives engagement)
 multiple logistic regression predicting 3-month cancellation (what drives churn), with odds-ratio interpretation
-## Validate:
+### Validate:
 Holdout scoring with accuracy, naive baseline, and ROC/AUC (pROC)
-## Prescribe:
+### Prescribe:
 Three operational interventions derived directly from coefficient magnitudes: engagement-drop email triggers, a two-ticket support escalation queue, and defensive retention capital aimed at entry-level tiers
 set.seed(42) — the full pipeline is reproducible
 
